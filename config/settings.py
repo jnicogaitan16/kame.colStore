@@ -247,10 +247,14 @@ if REDIS_URL:
                 "SOCKET_TIMEOUT": 5,
                 "COMPRESSOR": "django_redis.compressors.zlib.ZlibCompressor",
                 "CONNECTION_POOL_KWARGS": {"max_connections": 10},
+                # If Redis is down, fail silently instead of crashing the site
+                "IGNORE_EXCEPTIONS": True,
             },
             "KEY_PREFIX": "kamecol",
         }
     }
+    # Fallback cache when Redis is unreachable (used by IGNORE_EXCEPTIONS)
+    DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
 else:
     # Fallback: in-memory cache for local development without Redis
     CACHES = {
