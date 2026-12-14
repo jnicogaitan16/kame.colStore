@@ -375,9 +375,9 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "1000/minute" if DEBUG else "60/minute",
-        "checkout": "100/minute" if DEBUG else "5/minute",
-        "stock_validate": "200/minute" if DEBUG else "30/minute",
+        "anon": "1000/minute" if DEBUG else "300/minute",
+        "checkout": "100/minute" if DEBUG else "20/minute",
+        "stock_validate": "200/minute" if DEBUG else "120/minute",
         "auth_login": "100/minute" if DEBUG else "5/minute",
         "auth_otp": "50/minute" if DEBUG else "3/minute",
     },
