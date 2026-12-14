@@ -234,31 +234,14 @@ else:
 # Cache
 # https://docs.djangoproject.com/en/5.2/topics/cache/
 
-REDIS_URL = os.getenv("REDIS_URL", "").strip()
-
-if REDIS_URL:
-    CACHES = {
-        "default": {
-            "BACKEND": "django_redis.cache.RedisCache",
-            "LOCATION": REDIS_URL,
-            "OPTIONS": {
-                "CLIENT_CLASS": "django_redis.client.DefaultClient",
-                "SOCKET_CONNECT_TIMEOUT": 2,
-                "SOCKET_TIMEOUT": 2,
-                "IGNORE_EXCEPTIONS": True,
-            },
-            "KEY_PREFIX": "kamecol",
-        }
-    }
-    DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
-else:
-    # Fallback: in-memory cache for local development without Redis
-    CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "LOCATION": "kamecol-dev",
-        }
-    }
+# In-memory cache for @cache_page (zero latency, single-instance safe).
+# Survives within the Gunicorn worker process; cleared on restart.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "kamecol-views",
+    },
+}
 
 
 # Password validation
