@@ -16,3 +16,4 @@ django-otp>=1.4.0
 django-two-factor-auth[totp]>=1.16.0
 sentry-sdk[django]>=2.0.0
 cryptography>=44.0.0
+django-redis>=5.4.0

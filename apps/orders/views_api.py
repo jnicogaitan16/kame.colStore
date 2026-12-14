@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db import IntegrityError
 from django.db.transaction import atomic, on_commit
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import never_cache
+from django.views.decorators.cache import cache_page, never_cache
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
 from rest_framework.response import Response
@@ -135,7 +135,7 @@ class CitiesAPIView(APIView):
     Devuelve el catálogo de ciudades basado en CITY_CHOICES.
     """
 
-    @method_decorator(never_cache)
+    @method_decorator(cache_page(60 * 60 * 24))
     def get(self, request, *args, **kwargs):
         cities = [{"code": code, "label": label} for code, label in CITY_CHOICES]
         return Response({"cities": cities})

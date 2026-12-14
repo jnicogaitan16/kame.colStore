@@ -263,6 +263,12 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["is_active", "category"],
+                name="product_active_category_idx",
+            ),
+        ]
 
     def clean(self):
         super().clean()
@@ -365,6 +371,12 @@ class InventoryPool(models.Model):
             models.UniqueConstraint(
                 fields=["category", "value", "color"],
                 name="uniq_inventorypool_category_value_color",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["category", "is_active"],
+                name="inventorypool_cat_active_idx",
             ),
         ]
 
@@ -859,6 +871,12 @@ class ProductVariant(models.Model):
             ),
         ]
         ordering = ["product__name", "value", "id"]
+        indexes = [
+            models.Index(
+                fields=["product", "is_active"],
+                name="variant_product_active_idx",
+            ),
+        ]
 
     def _schema(self) -> str:
         if not self.product_id or not getattr(self.product, "category", None):
@@ -996,6 +1014,16 @@ class DiscountRule(models.Model):
         ordering = ["-priority", "-created_at"]
         verbose_name = "Regla de descuento"
         verbose_name_plural = "Reglas de descuento"
+        indexes = [
+            models.Index(
+                fields=["is_active", "starts_at"],
+                name="disc_active_start_idx",
+            ),
+            models.Index(
+                fields=["is_active", "scope", "-priority"],
+                name="disc_scope_priority_idx",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.get_scope_display()}: {self.discount_value}{'%' if self.discount_type == self.DiscountType.PERCENTAGE else ' COP'})"
