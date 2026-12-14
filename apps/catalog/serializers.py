@@ -530,15 +530,8 @@ def _resolve_variant_gallery_images(variant):
             color_images = color_index.get(color) or []
             if color_images:
                 return color_images, "color"
-
-        color_images = list(
-            ProductColorImage.objects.filter(
-                product=product,
-                color=color,
-            ).order_by("-is_primary", "sort_order", "created_at")
-        )
-        if color_images:
-            return color_images, "color"
+            # Prefetch loaded but no images for this color — skip DB fallback
+        # No DB fallback: views must always prefetch color_images
 
     legacy_images = list(
         variant.images.all().order_by("-is_primary", "sort_order", "created_at")
@@ -704,22 +697,8 @@ class ProductListSerializer(serializers.ModelSerializer):
             candidate_images.sort(key=_image_sort_key)
             return candidate_images[0]
 
-        # Fallback DB alineado con PDP
-        if schema == Category.VariantSchema.SIZE_COLOR:
-            color_img = (
-                ProductColorImage.objects.filter(product=obj)
-                .order_by("-is_primary", "sort_order", "created_at", "id")
-                .first()
-            )
-            if color_img and color_img.image:
-                return color_img
-
-        img = (
-            ProductImage.objects.filter(variant__product=obj)
-            .order_by("-is_primary", "sort_order", "created_at", "id")
-            .first()
-        )
-        return img if img and img.image else None
+        # No DB fallback — views must always prefetch color_images and variants
+        return None
 
     def _get_primary_list_image_urls(self, obj):
         cache = getattr(self, "_primary_list_image_urls_cache", None)
@@ -878,21 +857,10 @@ class ProductDetailSerializer(serializers.ModelSerializer):
                 )
                 if candidates:
                     return candidates[0]
-            else:
-                color_img = (
-                    ProductColorImage.objects.filter(product=obj)
-                    .order_by("-is_primary", "sort_order", "created_at")
-                    .first()
-                )
-                if color_img and color_img.image:
-                    return color_img
+            # No DB fallback — views must always prefetch color_images
 
-        img = (
-            ProductImage.objects.filter(variant__product=obj)
-            .order_by("-is_primary", "sort_order", "created_at")
-            .first()
-        )
-        return img if img and img.image else None
+        # No DB fallback for legacy images either
+        return None
 
     def get_primary_image(self, obj):
         request = self.context.get("request")
