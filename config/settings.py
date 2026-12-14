@@ -243,8 +243,8 @@ if REDIS_URL:
             "LOCATION": REDIS_URL,
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
-                "SOCKET_CONNECT_TIMEOUT": 5,
-                "SOCKET_TIMEOUT": 5,
+                "SOCKET_CONNECT_TIMEOUT": 1,
+                "SOCKET_TIMEOUT": 1,
                 "COMPRESSOR": "django_redis.compressors.zlib.ZlibCompressor",
                 "CONNECTION_POOL_KWARGS": {"max_connections": 10},
                 # If Redis is down, fail silently instead of crashing the site
