@@ -243,17 +243,13 @@ if REDIS_URL:
             "LOCATION": REDIS_URL,
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
-                "SOCKET_CONNECT_TIMEOUT": 1,
-                "SOCKET_TIMEOUT": 1,
-                "COMPRESSOR": "django_redis.compressors.zlib.ZlibCompressor",
-                "CONNECTION_POOL_KWARGS": {"max_connections": 10},
-                # If Redis is down, fail silently instead of crashing the site
+                "SOCKET_CONNECT_TIMEOUT": 2,
+                "SOCKET_TIMEOUT": 2,
                 "IGNORE_EXCEPTIONS": True,
             },
             "KEY_PREFIX": "kamecol",
         }
     }
-    # Fallback cache when Redis is unreachable (used by IGNORE_EXCEPTIONS)
     DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
 else:
     # Fallback: in-memory cache for local development without Redis
