@@ -530,8 +530,17 @@ def _resolve_variant_gallery_images(variant):
             color_images = color_index.get(color) or []
             if color_images:
                 return color_images, "color"
-            # Prefetch loaded but no images for this color — skip DB fallback
-        # No DB fallback: views must always prefetch color_images
+        else:
+            # Variant's product instance lacks prefetch (loaded via select_related
+            # on the variant, not the main queryset). Single query as fallback.
+            color_images = list(
+                ProductColorImage.objects.filter(
+                    product=product,
+                    color=color,
+                ).order_by("-is_primary", "sort_order", "created_at")
+            )
+            if color_images:
+                return color_images, "color"
 
     legacy_images = list(
         variant.images.all().order_by("-is_primary", "sort_order", "created_at")
