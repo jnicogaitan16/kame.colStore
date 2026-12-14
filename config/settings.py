@@ -600,6 +600,7 @@ if SENTRY_DSN_BACKEND:
                 ),
             ],
             traces_sample_rate=0.2,
+            profiles_sample_rate=0.1,
             send_default_pii=False,
             before_send=_sentry_before_send,
             debug=os.getenv("SENTRY_DEBUG", "").lower() in ("1", "true", "yes"),
