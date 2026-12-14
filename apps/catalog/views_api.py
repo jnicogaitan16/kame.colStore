@@ -15,6 +15,8 @@ This module intentionally keeps logic minimal; business rules live in:
 from __future__ import annotations
 
 from django.db.models import Prefetch, Q
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from rest_framework import generics
 from rest_framework.response import Response
 
@@ -61,6 +63,7 @@ def _build_category_pool_maps(category_ids):
     return out
 
 
+@method_decorator(cache_page(60 * 30), name="dispatch")
 class CategoryListAPIView(generics.ListAPIView):
     """Flat category list for frontend to build the tree (department_id + parent_id)."""
 
@@ -75,6 +78,7 @@ class CategoryListAPIView(generics.ListAPIView):
 
 
 # Navigation view for active categories (no pagination).
+@method_decorator(cache_page(60 * 30), name="dispatch")
 class NavigationListAPIView(generics.ListAPIView):
     """GET /api/navigation/ -> departments with active categories (no pagination)."""
 
@@ -98,12 +102,14 @@ class NavigationListAPIView(generics.ListAPIView):
         )
 
 
+@method_decorator(cache_page(60 * 5), name="dispatch")
 class ProductListAPIView(generics.ListAPIView):
     """Product listing.
 
     Performance:
     - Prefetch active variants + their images.
     - Load InventoryPool for all category_ids in the page in ONE query.
+    - Response cached 5 min (invalidated on product/discount changes).
     """
 
     serializer_class = ProductListSerializer
@@ -176,6 +182,7 @@ class ProductListAPIView(generics.ListAPIView):
 
 
 # New API view for homepage marquee products
+@method_decorator(cache_page(60 * 15), name="dispatch")
 class HomepageMarqueeProductListAPIView(generics.ListAPIView):
     """Homepage marquee products.
 
@@ -183,6 +190,7 @@ class HomepageMarqueeProductListAPIView(generics.ListAPIView):
     - Prefetch active variants + their images.
     - Prefetch active color images using the same media strategy as listing.
     - No pagination: frontend marquee consumes the full curated set.
+    - Response cached 15 min.
     """
 
     serializer_class = HomeMarqueeProductSerializer
@@ -219,12 +227,14 @@ class HomepageMarqueeProductListAPIView(generics.ListAPIView):
         )
 
 
+@method_decorator(cache_page(60 * 5), name="dispatch")
 class ProductDetailAPIView(generics.RetrieveAPIView):
     """Product detail.
 
     Performance:
     - Prefetch active variants + their images.
     - Load InventoryPool once for product category.
+    - Response cached 5 min.
     """
 
     serializer_class = ProductDetailSerializer
@@ -280,6 +290,7 @@ class ProductDetailAPIView(generics.RetrieveAPIView):
         return Response(serializer.data)
 
 
+@method_decorator(cache_page(60 * 15), name="dispatch")
 class HomepageBannerListAPIView(generics.ListAPIView):
     serializer_class = HomepageBannerSerializer
 
@@ -289,6 +300,7 @@ class HomepageBannerListAPIView(generics.ListAPIView):
         )
 
 
+@method_decorator(cache_page(60 * 15), name="dispatch")
 class HomepagePromoListAPIView(generics.ListAPIView):
     serializer_class = HomepagePromoSerializer
 
@@ -302,6 +314,7 @@ class HomepagePromoListAPIView(generics.ListAPIView):
         return qs.order_by("sort_order", "id")
 
 
+@method_decorator(cache_page(60 * 15), name="dispatch")
 class HomepageStoryListAPIView(generics.ListAPIView):
     serializer_class = HomepageStorySerializer
 

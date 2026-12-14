@@ -24,7 +24,17 @@ from django.dispatch import receiver
 from imagekit.cachefiles import ImageCacheFile
 from apps.catalog.services.variant_sync import sync_variants_for_pool, sync_variants_for_product
 
-from .models import InventoryPool, ProductImage, ProductColorImage
+from .models import (
+    Category,
+    DiscountRule,
+    HomepageBanner,
+    HomepagePromo,
+    HomepageSection,
+    InventoryPool,
+    Product,
+    ProductImage,
+    ProductColorImage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +128,49 @@ def productcolorimage_post_delete_sync_variants(sender, instance: ProductColorIm
 
 if "ProductVariantImage" in globals():
     pass
+
+
+# -----------------------------------------------------------------------------
+# InventoryPool -> sync ProductVariant
+# -----------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------
+# Cache invalidation on catalog/discount changes
+# -----------------------------------------------------------------------------
+
+def _invalidate_view_cache(**kwargs) -> None:
+    """Clear Django's view-level cache when catalog data changes.
+
+    Uses cache.clear() with the default backend.  With Redis this deletes
+    all keys under the KEY_PREFIX ('kamecol:*').  With LocMemCache it clears
+    the in-process store.  Both are safe for a single-instance deployment.
+    """
+    from django.core.cache import cache
+    try:
+        cache.clear()
+    except Exception:
+        logger.warning("Failed to clear view cache", exc_info=True)
+
+
+def _invalidate_discount_cache(**kwargs) -> None:
+    """Invalidate cached discount rules + view cache."""
+    from apps.catalog.services.discount import invalidate_discount_cache
+    invalidate_discount_cache()
+    _invalidate_view_cache()
+
+
+# Product / Category changes -> clear view cache
+for _model in (Product, Category, HomepageBanner, HomepagePromo, HomepageSection):
+    post_save.connect(_invalidate_view_cache, sender=_model)
+    post_delete.connect(_invalidate_view_cache, sender=_model)
+
+# Discount rules -> clear discount cache + view cache
+post_save.connect(_invalidate_discount_cache, sender=DiscountRule)
+post_delete.connect(_invalidate_discount_cache, sender=DiscountRule)
+
+# InventoryPool changes also affect product stock display
+post_save.connect(_invalidate_view_cache, sender=InventoryPool)
+post_delete.connect(_invalidate_view_cache, sender=InventoryPool)
 
 
 # -----------------------------------------------------------------------------

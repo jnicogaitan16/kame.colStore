@@ -3,6 +3,9 @@ Discount resolution service.
 
 Finds the best active discount rule for a given product, considering
 scope hierarchy: PRODUCT > CATEGORY > DEPARTMENT > STORE_WIDE.
+
+Performance: active rules are loaded once and cached (5 min) instead of
+querying per-product (N+1).
 """
 from __future__ import annotations
 
@@ -10,10 +13,14 @@ import math
 from decimal import Decimal
 from typing import NamedTuple
 
+from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.catalog.models import DiscountRule
+
+ACTIVE_DISCOUNTS_CACHE_KEY = "kamecol:active_discount_rules"
+ACTIVE_DISCOUNTS_CACHE_TTL = 300  # 5 minutes
 
 
 class AppliedDiscount(NamedTuple):
@@ -26,6 +33,29 @@ class AppliedDiscount(NamedTuple):
     rule_id: int
 
 
+def _load_active_rules() -> list[DiscountRule]:
+    """Load all currently active discount rules in a single query, cached."""
+    rules = cache.get(ACTIVE_DISCOUNTS_CACHE_KEY)
+    if rules is not None:
+        return rules
+
+    now = timezone.now()
+    rules = list(
+        DiscountRule.objects
+        .filter(is_active=True, starts_at__lte=now)
+        .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=now))
+        .select_related("category", "department", "product")
+        .order_by("-priority", "-pk")
+    )
+    cache.set(ACTIVE_DISCOUNTS_CACHE_KEY, rules, ACTIVE_DISCOUNTS_CACHE_TTL)
+    return rules
+
+
+def invalidate_discount_cache() -> None:
+    """Call this when discount rules are created/updated/deleted."""
+    cache.delete(ACTIVE_DISCOUNTS_CACHE_KEY)
+
+
 def get_active_discount(product) -> DiscountRule | None:
     """Return the highest-priority active discount rule for a product.
 
@@ -35,37 +65,49 @@ def get_active_discount(product) -> DiscountRule | None:
     3. Department rules (scope=department, matching department)
     4. Store-wide rules (scope=store_wide)
 
-    Within the same scope, higher `priority` field wins.
+    Within the same scope, higher `priority` field wins (already sorted).
     """
-    now = timezone.now()
-    category = getattr(product, "category", None)
-    department = getattr(category, "department", None) if category else None
-
-    scope_filters = Q(scope=DiscountRule.Scope.STORE_WIDE)
-    if department:
-        scope_filters |= Q(scope=DiscountRule.Scope.DEPARTMENT, department=department)
-    if category:
-        scope_filters |= Q(scope=DiscountRule.Scope.CATEGORY, category=category)
-    scope_filters |= Q(scope=DiscountRule.Scope.PRODUCT, product=product)
-
-    rule = (
-        DiscountRule.objects
-        .filter(
-            is_active=True,
-            starts_at__lte=now,
-        )
-        .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=now))
-        .filter(scope_filters)
-        .order_by("-priority", "-pk")
-        .first()
-    )
-
-    if rule is None:
+    all_rules = _load_active_rules()
+    if not all_rules:
         return None
 
-    # Among returned rules, pick most specific scope
-    # (the query already orders by priority; if same priority, prefer more specific scope)
-    return rule
+    category = getattr(product, "category", None)
+    category_id = getattr(category, "pk", None) if category else None
+    department = getattr(category, "department", None) if category else None
+    department_id = getattr(department, "pk", None) if department else None
+    product_id = getattr(product, "pk", None)
+
+    # Rules are pre-sorted by -priority, -pk. Find the best match.
+    best: DiscountRule | None = None
+    best_scope_weight = -1
+
+    for rule in all_rules:
+        scope = rule.scope
+        match = False
+        weight = 0
+
+        if scope == DiscountRule.Scope.PRODUCT and rule.product_id == product_id:
+            match = True
+            weight = 40
+        elif scope == DiscountRule.Scope.CATEGORY and category_id and rule.category_id == category_id:
+            match = True
+            weight = 30
+        elif scope == DiscountRule.Scope.DEPARTMENT and department_id and rule.department_id == department_id:
+            match = True
+            weight = 20
+        elif scope == DiscountRule.Scope.STORE_WIDE:
+            match = True
+            weight = 10
+
+        if match and weight > best_scope_weight:
+            best = rule
+            best_scope_weight = weight
+
+        # Product-scope is the most specific — can't do better
+        if best_scope_weight == 40:
+            break
+
+    return best
 
 
 def apply_discount(price: Decimal, rule: DiscountRule) -> AppliedDiscount:
